@@ -105,6 +105,17 @@ static void draw_line(u8 i, const char* str) {
     region_draw(&line[i]);
 }
 
+static region screen = {
+    .w =  128,
+    .h = 48,
+    .x = 0,
+    .y = 0,
+};
+
+static void draw_screen(void) {
+    region_fill(&screen, 1);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // main
 
@@ -126,8 +137,9 @@ int main(void) {
     // allocate the per-line pixel buffers
     for (u8 i = 0; i < 4; i++) region_alloc(&line[i]);
 
-    draw_line(0, "HELLO WORLD");
-    draw_line(1, "zipzap");
+    // draw_line(0, "HELLO WORLD");
+    // draw_line(1, "zipzap");
+    draw_screen();
 
     print_dbg("\r\n\r\n// tt2 hello world //\r\n");
 
