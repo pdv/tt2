@@ -127,9 +127,7 @@ int main(void) {
     for (u8 i = 0; i < 4; i++) region_alloc(&line[i]);
 
     draw_line(0, "HELLO WORLD");
-    draw_line(1, "");
-    draw_line(2, "tt2: minimal teletype");
-    draw_line(3, "firmware starting point");
+    draw_line(1, "zipzap");
 
     print_dbg("\r\n\r\n// tt2 hello world //\r\n");
 

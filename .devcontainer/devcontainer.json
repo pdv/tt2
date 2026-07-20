@@ -1,0 +1,28 @@
+{
+  "name": "tt2",
+
+  // Reuse the monome-build image already in Docker's store (imported from the
+  // Apple `container` build so we don't recompile the AVR32 toolchain).
+  // To rebuild from scratch instead, replace "image" with:
+  //   "build": { "dockerfile": "../Dockerfile" }
+  // (that recompiles the cross-toolchain and takes a while).
+  "image": "monome-build",
+
+  // Force amd64 so it runs under Rosetta emulation; the image is amd64-only.
+  "runArgs": ["--platform=linux/amd64"],
+
+  // The image's ENTRYPOINT runs `make` and exits, so let the dev-container
+  // tooling supply its own keep-alive command instead.
+  "overrideCommand": true,
+
+  // Mount the repo where the image already expects it (WORKDIR /target, and
+  // the Dockerfile marks /target as a git safe.directory).
+  "workspaceFolder": "/target",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/target,type=bind",
+
+  "customizations": {
+    "jetbrains": {
+      "backend": "CLion"
+    }
+  }
+}
