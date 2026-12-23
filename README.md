@@ -1,56 +1,147 @@
 # tt2
 
-A minimal, standalone teletype "hello world" for the monome AT32UC3B0512
-(eurorack). It vendors [`libavr32`](libavr32/) and compiles only the boot +
-screen path — enough to bring up the clocks/SPI and draw text to the OLED —
-instead of the full teletype firmware.
+A standalone four-lane CV sequencer for monome Teletype. A rising edge advances
+a pattern and sends a short trigger. Try it on the host, or edit the patterns
+in RAM with a USB keyboard on the module. This is a bring-up build with no
+scene storage, calibration loading, i2c, MIDI or grid support.
 
-## Layout
+## Try it without hardware
 
-| Path | What |
-|------|------|
-| `module/main.c` | the application |
-| `libavr32/` | vendored ASF + monome screen/font/region drivers |
-| `CMakeLists.txt`, `cmake/` | the build (sources, flags, AVR32 toolchain file) |
-| `Dockerfile` | the amd64 build environment (AVR32 toolchain + CMake/Ninja) |
-| `flash.sh` | flash a hex to hardware over USB DFU (host) |
+Run `make sim` with a native C compiler and recent Rust installed. The Rust
+terminal calls the firmware's C engine. Time advances only when you enter
+`+milliseconds`. Each line shows the OLED text, TR bits and 12-bit DAC codes.
+Try these lines in order.
 
-## Why a container?
-
-The AVR32 cross-toolchain (`avr32-gcc`, GCC 4.4.7) is amd64-only and doesn't run
-on modern macOS, so the build runs in the `monome-build` Docker image — under
-Rosetta on Apple Silicon. The image pulls the prebuilt Atmel toolchain that
-[monome archived](https://github.com/monome/avr32-toolchain-linux), so it builds
-in about a minute (nothing is compiled from source). Flashing is separate: it
-talks to the device over USB with `dfu-programmer`, which Docker can't reach, so
-it runs on the host.
-
-## Prerequisites
-
-- Docker (Docker Desktop, with Rosetta enabled for x86 emulation)
-- `dfu-programmer` on the host, for flashing: `brew install dfu-programmer`
-
-## Build
-
-```sh
-make image   # build the monome-build image (one time / on Dockerfile change)
-make build   # CMake build in the container -> build/tt2.hex
-make shell   # interactive shell in the build container
-make clean   # remove build/
+```text
+(lane 1 500 param in)
+adc 1024 4095
+1234
++10
+1
+adc 1024 0
++10
+1
+5
+quit
 ```
 
-`make build` runs `cmake -S . -B build -G Ninja && cmake --build build` inside
-the container, with the repo bind-mounted, so `build/` lands on the host.
+`1234` is one simultaneous hit. Lane 1 goes to 0.5 V, then samples the knob at
+5 V on the next hit. Changing the knob leaves the output there until the next
+hit samples IN at about 1.25 V. Gate 5 clears lane 1. `reset` clears all outputs
+and rewinds every pattern. The simulator models the engine, not USB enumeration,
+physical pin timing or analog calibration.
 
-## Flash
+## Play it
 
-Runs on the **host**:
+| Input on the panel or number row | Action |
+| --- | --- |
+| 1–4 | Advance the matching lane, update CV, start a nominal 10 ms TR pulse |
+| 5–8 | Rewind lanes 1–4 respectively, zero their CV and stop their TR |
+| Front button or Esc | Cancel typing and reset all lanes, keeping the patterns |
+| IN and PARAM | Shown as raw 0–4095 on the OLED, sampled by `in` and `param` steps |
+
+On a directly connected USB HID boot keyboard with US key positions, type
+`(lane 1 250 param 1500 in)` and press Enter. Use Shift+9 and Shift+0 for the
+parentheses, Backspace to correct a character and forward Delete to cancel.
+The bottom row scrolls to the last 20 characters. External clocks keep working
+while you type. `KBD` means the keyboard has started polling.
+
+This single S-expression sets lane 1–4 to a loop of 1–8 steps. Each step is an
+integer millivolt value from 0 to 5000, `in`, or `param`. Both analog sources map
+their full ADC range onto 0–5 V. They are sampled when the clock is serviced and
+held. A valid edit resets just that lane. A rejected edit leaves it running.
+Power loss restores the defaults. There is no general Lisp evaluator yet.
+
+Reset and clock in the same captured batch play step one. For reliable phrasing
+with separate gates, send reset slightly before the downbeat. A new clock during
+a pulse extends it. Multiple rises on one input within one pass can coalesce.
+The OLED stretches input activity to 100 ms. Its CV values are requests,
+not measured output voltages.
+
+## Cirklon and Assimil8or
+
+Keep the MIDI notes from Cirklon to Assimil8or. Use the Cirklon CVIO
+[5 V V-gate setting](https://www.sequentix.com/pages/faq) for the eight gate
+outputs, wired one-to-one into Teletype. Start with just gate 1 advancing
+`(lane 1 0 500 1500 750 2000)`, and gate 5 resetting it before a phrase.
+Patch CV1 to a spare [Assimil8or CV input](https://www.rossum-electro.com/products/assimil8or/)
+and assign a small amount to sample start. Place the Cirklon gate a little ahead
+of the MIDI note so the voltage is ready when the sample starts. Try a different
+rhythm on gate 2 with `(lane 2 param)` for stepped manual modulation.
+
+## Build and test
+
+The Makefile defaults to Apple's `container` CLI and the local `monome-build`
+image. The Dockerfile installs monome's archived Linux amd64 AVR32 GCC 4.4.7
+toolchain and device headers. The repo is mounted at `/target`.
 
 ```sh
-# 1. Put the module in bootloader mode: hold the front button during power-on.
-make flash            # flashes build/tt2.hex
-# or: ./flash.sh path/to/other.hex
+make test    # host C compiler only
+make sim     # interactive native Rust shell, no Cargo dependencies
+make image   # once if the image is missing
+make build   # CMake + Ninja in container, produces build/tt2.hex
+make shell   # interactive build container
+make clean   # remove build/ including native binaries
 ```
+
+## Flash and first hardware checks
+
+**Back up anything you want to keep.** The host script erases the device
+application before flashing. Do not assume existing scenes or calibration
+survive. Install `dfu-programmer` on the host. Follow
+[monome's USB procedure](https://github.com/monome/libavr32#building-a-firmware).
+
+1. Start with USB disconnected. Hold the front button while powering on,
+   then attach the USB A–A update cable to the computer and module.
+2. Run `make flash` after a successful build. For another image use
+   `./flash.sh path/to/image.hex`. Disconnect the update cable after completion.
+   Monome recommends a power cycle to restore normal USB host mode.
+3. Check for four idle CV rows, zero outputs and a changing PARAM reading.
+   Connect a simple boot keyboard. Press 1 four times and check CV1 for about
+   0.5, 1, 1.5 and 2 V with a meter. Check TR1 with a scope or trigger monitor.
+   Press 5 to zero lane 1.
+4. Check lanes 2, 3 and 4 for initial outputs near 2, 0.75 and 2.5 V.
+   Test all eight external inputs separately and look for the corresponding
+   digit on the top row. Check the front reset and keyboard reconnect.
+5. Try `(lane 1 param in)` and alternate between the knob and a known voltage
+   at IN. Confirm the held value only changes on the next clock. Verify timing
+   under OLED activity before relying on it in a patch.
+
+### Avoiding a case power cycle
+
+The [UC3 bootloader manual, §§6.3 and 7.2](https://ww1.microchip.com/downloads/aemDocuments/documents/OTH/ProductDocuments/DataSheets/doc7745.pdf)
+checks the button on external reset, including power-on. A watchdog reset by
+itself normally restarts the application. An accessible external reset would
+also work with the button held, but the reset connection on this board has
+not been verified. Software entry on the documented bootloader uses the
+nonvolatile `ISP_FORCE` flag (GP fuse 31) followed by a watchdog reset. The
+bootloader clears that flag on START. Verify the installed loader before trying
+that approach. This build leaves the fuses alone. For now, use RAM edits and
+the simulator to avoid a flash for each change.
+
+## Code and memory
+
+- [module/main.c](module/main.c) owns GPIO, SPI, the cycle counter and OLED.
+  The PA00–07 interrupt latches edges while foreground code services the bus.
+  Board mapping follows [monome's initialization](https://github.com/monome/libavr32/blob/b37dc3f6c67a796072ae9196551938c9d2863875/src/init_teletype.c)
+  and [Teletype's DAC order](https://github.com/monome/teletype/blob/e390bacdf024f2234e2ade6a4821773b9a80a322/module/main.c#L231-L262).
+- [module/keyboard.c](module/keyboard.c) uses the vendored ASF USB host
+  stack and selects HID boot protocol. Hubs and report-only keyboards are unsupported.
+- [module/engine.c](module/engine.c) contains the allocation-free sequencer,
+  keyboard decoding, editor and OLED text. [tests/engine.c](tests/engine.c)
+  runs against the same source as [simulator/main.rs](simulator/main.rs).
+- [Rust's avr-none](https://doc.rust-lang.org/rustc/platform-support/avr-none.html)
+  targets 8-bit AVR. The [AT32UC3B0512](https://www.microchip.com/en-us/product/at32uc3b0512)
+  needs AVR32 code generation even for a static library with a C ABI. Keep
+  native Rust on the host. A next step could be a Rust compiler for a larger
+  S-expression language emitting compact instructions for a bounded C evaluator.
+- The [linker script](libavr32/src/link_uc3b0512.lds) maps 96 KiB RAM and
+  512 KiB flash. The build reserves 8 KiB for the stack and 200 KiB of flash
+  for NVRAM. The first 8 KiB of the binary cover the bootloader area, skipped
+  by the flash script. Check `avr32-size -A build/tt2.elf` in `make shell`.
+  The default summary counts reserved heap and stack in BSS. The initial demo
+  uses about 7.25 KiB of static RAM and 21 KiB of application flash. USB also
+  allocates memory at runtime.
 
 ## Develop in CLion
 

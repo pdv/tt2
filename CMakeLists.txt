@@ -19,6 +19,11 @@ set(CPU_FLAGS -march=${ARCH} -mpart=${PART})
 
 # --- Include paths (config.mk INC_PATH, resolved against the ASF root) -------
 set(INCLUDE_DIRS
+    ${CMAKE_SOURCE_DIR}/module
+    ${ASF}/avr32/drivers/usbb
+    ${ASF}/common/services/usb
+    ${ASF}/common/services/usb/uhc
+    ${ASF}/common/services/usb/class/hid
     ${ASF}/../src
     ${ASF}/../conf
     ${ASF}/../conf/teletype
@@ -41,6 +46,10 @@ set(INCLUDE_DIRS
 # --- Sources (config.mk CSRCS then ASSRCS — link order must be preserved) ---
 set(SOURCES
     module/main.c
+    module/engine.c
+    module/keyboard.c
+    ${ASF}/avr32/drivers/usbb/usbb_host.c
+    ${ASF}/common/services/usb/uhc/uhc.c
     libavr32/src/screen.c
     libavr32/src/region.c
     libavr32/src/font.c
@@ -62,7 +71,7 @@ set(LINKER_SCRIPT ${ASF}/../src/link_uc3b0512.lds)
 
 add_executable(tt2.elf ${SOURCES})
 target_include_directories(tt2.elf PRIVATE ${INCLUDE_DIRS})
-target_compile_definitions(tt2.elf PRIVATE BOARD=USER_BOARD)
+target_compile_definitions(tt2.elf PRIVATE BOARD=USER_BOARD UHD_ENABLE)
 
 # --- C compile flags (Makefile.avr32.in c_flags + config.mk CFLAGS) ---------
 target_compile_options(tt2.elf PRIVATE
