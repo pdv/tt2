@@ -138,8 +138,8 @@ int main(void) {
     for (u8 i = 0; i < 4; i++) region_alloc(&line[i]);
 
     // draw_line(0, "HELLO WORLD");
-    // draw_line(1, "zipzap");
-    draw_screen();
+    draw_line(1, "biz bas");
+    // draw_screen();
 
     print_dbg("\r\n\r\n// tt2 hello world //\r\n");
 

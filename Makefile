@@ -8,9 +8,10 @@
 
 IMAGE   := monome-build
 PLATFORM := linux/amd64
+CONTAINER := container
 
 # One-shot build container: repo mounted at /target, removed on exit.
-RUN := docker run --rm --platform $(PLATFORM) -v "$(CURDIR):/target" -w /target $(IMAGE) bash -c
+RUN := $(CONTAINER) run --rm --platform $(PLATFORM) -v "$(CURDIR):/target" -w /target $(IMAGE) bash -c
 
 .PHONY: build clean shell image flash help
 
@@ -24,12 +25,12 @@ clean:
 
 ## shell: interactive shell in the build container
 shell:
-	docker run --rm -it --platform $(PLATFORM) \
+	$(CONTAINER) run --rm -it --platform $(PLATFORM) \
 		-v "$(CURDIR):/target" -w /target $(IMAGE) bash
 
 ## image: build the monome-build container image
 image:
-	docker build --platform $(PLATFORM) -t $(IMAGE) .
+	$(CONTAINER) build --platform $(PLATFORM) -t $(IMAGE) .
 
 ## flash: flash build/tt2.hex to the device (HOST; needs dfu-programmer,
 ## module in bootloader mode — hold the front button during power-on)
