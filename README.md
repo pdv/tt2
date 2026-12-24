@@ -107,12 +107,15 @@ An existing builder image needs only the libavr32 archive on the host.
 CMake extracts it into the selected build directory.
 
 For a direct Linux build without Make, run the following from the repo root.
+The archived AVR32 assembler can abort in `loadlocale.c` with modern Linux
+locales. Use the C locale for both compiler detection and the build.
+`make` and `make shell` do this automatically on native Linux.
 
 ```sh
 ./deps.sh
 export PATH="$PWD/.deps/tools/avr32/bin:$PWD/.deps/tools/cmake/bin:$PATH"
-cmake -S . -B build/native -G Ninja
-cmake --build build/native
+LC_ALL=C cmake -S . -B build/native -G Ninja
+LC_ALL=C cmake --build build/native
 ```
 
 This writes `build/native/tt2.hex` directly. Use `./flash.sh build/native/tt2.hex`

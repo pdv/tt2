@@ -12,7 +12,8 @@ ifeq ($(RUNNER),native)
 BUILDER := docker
 TREE := native
 PREP := native
-RUN := env PATH="$(CURDIR)/.deps/tools/avr32/bin:$(CURDIR)/.deps/tools/cmake/bin:$$PATH"
+# The archived AVR32 assembler aborts loading modern glibc LC_TIME data.
+RUN := env LC_ALL=C PATH="$(CURDIR)/.deps/tools/avr32/bin:$(CURDIR)/.deps/tools/cmake/bin:$$PATH"
 else
 BUILDER := $(RUNNER)
 # CMake caches absolute tool paths, which can differ across images.
