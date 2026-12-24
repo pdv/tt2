@@ -71,42 +71,60 @@ rhythm on gate 2 with `(lane 2 param)` for stepped manual modulation.
 
 ## Build and test
 
-The host tests and simulator need no AVR32 dependencies. Firmware builds use
-Apple's `container` by default. For Docker with BuildKit, pass `CONTAINER=docker`
-to make. The builder runs Linux amd64 and mounts this checkout at `/target`.
+On **x86-64 Linux** (including Arch), run `make`. The first build needs GNU
+Make, curl, tar, gzip and sha256sum. It installs the pinned Linux tools in
+`.deps/tools/` inside this checkout. No Docker, root access or system install
+of CMake, Ninja or the AVR32 compiler is needed.
+
+On **macOS**, start Apple's `container` with Linux amd64 support. Run
+`make image` once if you don't already have `monome-build`, then `make`.
+Other hosts default to Docker with BuildKit and need Linux amd64 support.
+Use `make image RUNNER=docker` and `make RUNNER=docker` to opt into Docker.
+The other overrides are `RUNNER=native` and `RUNNER=container`.
 
 ```sh
-make test    # host C compiler only
-make sim     # interactive native Rust shell, no Cargo dependencies
-make image   # once if the image is missing, includes make deps
-make build   # CMake + Ninja in container, produces build/tt2.hex
-make shell   # interactive build container
-make clean   # remove build/ including native binaries
+make         # same as make build, produces build/tt2.hex
+make test    # native tests, host C compiler only
+make sim     # native terminal simulator, requires a C compiler and Rust
+make shell   # shell with the firmware tools on PATH
+make clean   # remove build/ including native binaries, keep .deps/
 ```
+
+Make chooses where to run the build. CMake reads `CMakeLists.txt` and
+generates a Ninja build file. Ninja runs the required `avr32-gcc` and
+linker commands. Native and container builds have separate directories
+under `build/`. The links in `build/` point to the last successful build.
+Run `make clean` if you replace an image under the same tag and change tool
+paths. The simulator, tests and USB flashing always run on the host.
 
 ### Dependencies and offline builds
 
-`make deps` downloads the exact libavr32 source, Atmel GCC 4.4.7 toolchain,
-device headers, CMake and Ninja into the ignored `.deps/` directory. It checks
-[SHA-256 hashes](cmake/avr32.sha256) on the host. With a builder already
-installed, `make build` only needs the libavr32 archive. CMake verifies it and
-extracts it under `build/_deps/`. `make clean` preserves the downloads.
+`make deps` runs [deps.sh](deps.sh) to cache libavr32, Atmel GCC 4.4.7,
+device headers, CMake and Ninja in `.deps/` and verify their
+[SHA-256 hashes](cmake/avr32.sha256). On x86-64 Linux it also installs the
+tools locally. The Dockerfile uses the same installer with downloads disabled.
+An existing builder image needs only the libavr32 archive on the host.
+CMake extracts it into the selected build directory.
 
-For a private backup, keep the source revision, `.deps/` and a copy of the
-builder together. With Apple container, save the image with
-`container image save --platform linux/amd64 -o monome-build.oci.tar monome-build`.
-To recover, put `.deps/` back in the checkout, run
-`container image load -i monome-build.oci.tar`, then `make build`.
-Rebuilding the image from the cache also needs the Ubuntu 22.04 amd64 base.
-If a download fails verification, restore that archive from a known-good backup.
+For a direct Linux build without Make, run the following from the repo root.
 
-On x86-64 Linux with CMake and Ninja installed, run `make deps`, then
-unpack the toolchain and device headers as described in
-[monome's Linux instructions](https://github.com/monome/libavr32/tree/b37dc3f6c67a796072ae9196551938c9d2863875#linux).
-With `avr32-gcc` on PATH, run `cmake -S . -B build-linux -G Ninja` and
-`cmake --build build-linux`. Use `./flash.sh build-linux/tt2.hex` for that
-output. For local library development, CMake also accepts
+```sh
+./deps.sh
+export PATH="$PWD/.deps/tools/avr32/bin:$PWD/.deps/tools/cmake/bin:$PATH"
+cmake -S . -B build/native -G Ninja
+cmake --build build/native
+```
+
+This writes `build/native/tt2.hex` directly. Use `./flash.sh build/native/tt2.hex`
+for that file. For local library development, CMake also accepts
 `-DFETCHCONTENT_SOURCE_DIR_LIBAVR32=/absolute/path/to/libavr32`.
+
+For a private backup, run `make deps` and keep this source revision and
+the five archives in `.deps/` together. On x86-64 Linux, restore those
+archives and run `make` offline. For macOS also save the builder with
+`container image save --platform linux/amd64 -o monome-build.oci.tar monome-build`
+and restore it with `container image load -i monome-build.oci.tar` before
+running `make`. Rebuilding the image needs the Ubuntu 22.04 amd64 base.
 
 ## Flash and first hardware checks
 

@@ -6,3 +6,4 @@ cmake/*
 .deps/*
 !.deps/*.tar.gz
 !.deps/*.zip
+!deps.sh
