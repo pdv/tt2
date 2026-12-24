@@ -58,6 +58,7 @@ __pycache__/
 /docs/testServe/
 
 # CMake build dirs
+/CMakeUserPresets.json
 /.deps/
 /build/
 /build-*/

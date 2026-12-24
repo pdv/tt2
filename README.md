@@ -7,10 +7,16 @@ scene storage, calibration loading, i2c, MIDI or grid support.
 
 ## Try it without hardware
 
-Run `make sim` with a native C compiler and recent Rust installed. The Rust
-terminal calls the firmware's C engine. Time advances only when you enter
-`+milliseconds`. Each line shows the OLED text, TR bits and 12-bit DAC codes.
-Try these lines in order.
+Use a native C compiler, CMake 3.21+, Ninja and recent Rust. The simulator
+runs the firmware's C engine with a Rust terminal on your computer.
+
+```sh
+cmake --preset host
+cmake --build --preset host --target sim
+```
+
+Time advances only when you enter `+milliseconds`. Each line shows the OLED
+text, TR bits and 12-bit DAC codes. Try these lines in order.
 
 ```text
 (lane 1 500 param in)
@@ -69,65 +75,93 @@ and assign a small amount to sample start. Place the Cirklon gate a little ahead
 of the MIDI note so the voltage is ready when the sample starts. Try a different
 rhythm on gate 2 with `(lane 2 param)` for stepped manual modulation.
 
-## Build and test
+## Native C development
 
-On **x86-64 Linux** (including Arch), run `make`. The first build needs GNU
-Make, curl, tar, gzip and sha256sum. It installs the pinned Linux tools in
-`.deps/tools/` inside this checkout. No Docker, root access or system install
-of CMake, Ninja or the AVR32 compiler is needed.
-
-On **macOS**, start Apple's `container` with Linux amd64 support. Run
-`make image` once if you don't already have `monome-build`, then `make`.
-Other hosts default to Docker with BuildKit and need Linux amd64 support.
-Use `make image RUNNER=docker` and `make RUNNER=docker` to opt into Docker.
-The other overrides are `RUNNER=native` and `RUNNER=container`.
+Use the **host** preset in your editor or terminal. It builds a debug version
+of the engine and tests with the local C compiler. You can run the tests
+offline with just CMake 3.21+, Ninja and a C compiler. Only the simulator
+needs Rust. On macOS with Apple's command line tools, Homebrew users can
+install the build tools with `brew install cmake ninja`.
 
 ```sh
-make         # same as make build, produces build/tt2.hex
-make test    # native tests, host C compiler only
-make sim     # native terminal simulator, requires a C compiler and Rust
-make shell   # shell with the firmware tools on PATH
-make clean   # remove build/ including native binaries, keep .deps/
+cmake --preset host
+cmake --build --preset host
+ctest --preset host
 ```
 
-Make chooses where to run the build. CMake reads `CMakeLists.txt` and
-generates a Ninja build file. Ninja runs the required `avr32-gcc` and
-linker commands. Native and container builds have separate directories
-under `build/`. The links in `build/` point to the last successful build.
-Run `make clean` if you replace an image under the same tag and change tool
-paths. The simulator, tests and USB flashing always run on the host.
+Debug `build/host/test-engine` directly, or run the same tests under
+AddressSanitizer and UndefinedBehaviorSanitizer with Clang or GCC.
+
+```sh
+cmake --preset sanitize
+cmake --build --preset sanitize
+ctest --preset sanitize
+```
+
+### Editor setup
+
+[.clangd](.clangd) points clangd at `build/host/compile_commands.json` for
+the engine and tests. For navigation and completion in the board and USB
+code, fetch the pinned library and device headers and reconfigure once.
+
+```sh
+./deps.sh editor
+cmake --preset host
+```
+
+CMake generates `build/host/board/compile_flags.txt` from the firmware's
+include paths. A [clangd-only header](cmake/clangd-avr32.h) declares AVR32
+intrinsics. Clang still uses host types and alignment. Use the firmware
+build to check target-specific code. No container is needed for editing.
+
+## Build firmware
+
+Run `./firmware.sh` to produce `build/tt2.hex`. The script selects the
+environment, runs the **firmware** CMake preset with `avr32-gcc` and Ninja,
+and links the latest successful outputs into `build/`.
+
+- **x86-64 Linux** uses local tools in `.deps/tools/`. The first build needs
+  curl, tar, gzip and sha256sum. No root access or system CMake is required.
+- **macOS** uses Apple's `container` with Linux amd64 support. Start the
+  container service and run `./firmware.sh image` once if you need the
+  `monome-build` image.
+- **Other hosts** default to Docker with BuildKit and Linux amd64 support.
+  To select Docker on macOS use `RUNNER=docker ./firmware.sh image` and
+  `RUNNER=docker ./firmware.sh`. Other runner values are `native` and `container`.
+
+Use `./firmware.sh shell` for an interactive shell with the firmware tools.
+Each environment has its own build directory. If you replace an image under
+the same tag and change compiler paths, remove its `build/firmware-<image>`
+directory before rebuilding.
 
 ### Dependencies and offline builds
 
-`make deps` runs [deps.sh](deps.sh) to cache libavr32, Atmel GCC 4.4.7,
-device headers, CMake and Ninja in `.deps/` and verify their
-[SHA-256 hashes](cmake/avr32.sha256). On x86-64 Linux it also installs the
-tools locally. The Dockerfile uses the same installer with downloads disabled.
-An existing builder image needs only the libavr32 archive on the host.
-CMake extracts it into the selected build directory.
+[deps.sh](deps.sh) verifies the [pinned archive hashes](cmake/avr32.sha256).
+Run `./deps.sh fetch` to cache libavr32, Atmel GCC 4.4.7, device headers,
+CMake and Ninja in `.deps/`. The Dockerfile installs from these archives.
+Building with an existing image needs only the libavr32 archive on the host.
+To work on the library locally, pass
+`-DFETCHCONTENT_SOURCE_DIR_LIBAVR32=/absolute/path/to/libavr32` at configure time.
 
-For a direct Linux build without Make, run the following from the repo root.
-The archived AVR32 assembler can abort in `loadlocale.c` with modern Linux
-locales. Use the C locale for both compiler detection and the build.
-`make` and `make shell` do this automatically on native Linux.
+For direct builds on x86-64 Linux, the firmware preset sets the C locale
+required by the archived assembler. Run from the repository root.
 
 ```sh
-./deps.sh
+./deps.sh native
 export PATH="$PWD/.deps/tools/avr32/bin:$PWD/.deps/tools/cmake/bin:$PATH"
-LC_ALL=C cmake -S . -B build/native -G Ninja
-LC_ALL=C cmake --build build/native
+cmake --preset firmware
+cmake --build --preset firmware
 ```
 
-This writes `build/native/tt2.hex` directly. Use `./flash.sh build/native/tt2.hex`
-for that file. For local library development, CMake also accepts
-`-DFETCHCONTENT_SOURCE_DIR_LIBAVR32=/absolute/path/to/libavr32`.
+This writes `build/firmware/tt2.hex`. Pass that path to `./flash.sh` when
+flashing a direct build.
 
-For a private backup, run `make deps` and keep this source revision and
-the five archives in `.deps/` together. On x86-64 Linux, restore those
-archives and run `make` offline. For macOS also save the builder with
+For a private backup, keep this source revision and the five archives
+together. Restore them and run `./firmware.sh` offline on x86-64 Linux.
+On macOS also save the builder with
 `container image save --platform linux/amd64 -o monome-build.oci.tar monome-build`
-and restore it with `container image load -i monome-build.oci.tar` before
-running `make`. Rebuilding the image needs the Ubuntu 22.04 amd64 base.
+and restore it with `container image load -i monome-build.oci.tar`. Rebuilding
+the image needs the Ubuntu 22.04 amd64 base.
 
 ## Flash and first hardware checks
 
@@ -138,7 +172,7 @@ survive. Install `dfu-programmer` on the host. Follow
 
 1. Start with USB disconnected. Hold the front button while powering on,
    then attach the USB A–A update cable to the computer and module.
-2. Run `make flash` after a successful build. For another image use
+2. Run `./flash.sh` after a successful build. For another image use
    `./flash.sh path/to/image.hex`. Disconnect the update cable after completion.
    Monome recommends a power cycle to restore normal USB host mode.
 3. Check for four idle CV rows, zero outputs and a changing PARAM reading.
@@ -183,7 +217,7 @@ the simulator to avoid a flash for each change.
 - The [linker script](https://github.com/monome/libavr32/blob/b37dc3f6c67a796072ae9196551938c9d2863875/src/link_uc3b0512.lds) maps 96 KiB RAM and
   512 KiB flash. The build reserves 8 KiB for the stack and 200 KiB of flash
   for NVRAM. The first 8 KiB of the binary cover the bootloader area, skipped
-  by the flash script. Check `avr32-size -A build/tt2.elf` in `make shell`.
+  by the flash script. Check `avr32-size -A build/tt2.elf` in `./firmware.sh shell`.
   The default summary counts reserved heap and stack in BSS. The initial demo
   uses about 7.25 KiB of static RAM and 21 KiB of application flash. USB also
   allocates memory at runtime.

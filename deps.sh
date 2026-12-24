@@ -8,11 +8,11 @@ if [ "$#" -eq 0 ] && [ "$host" = Linux-x86_64 ]; then mode=native; fi
 case "$mode" in
     native|install)
         if [ "$host" != Linux-x86_64 ]; then
-            echo "The compiler needs x86-64 Linux. Use make with a container runner." >&2
+            echo "The compiler needs x86-64 Linux. Use ./firmware.sh with a container runner." >&2
             exit 1
         fi ;;
-    fetch|libavr32) ;;
-    *) echo "usage: $0 [native|fetch|libavr32|install]" >&2; exit 2 ;;
+    fetch|libavr32|editor) ;;
+    *) echo "usage: $0 [native|fetch|libavr32|editor|install]" >&2; exit 2 ;;
 esac
 
 verify() {
@@ -29,8 +29,9 @@ while read -r sum file; do
             rev=${file#libavr32-}
             url="https://codeload.github.com/monome/libavr32/tar.gz/${rev%.tar.gz}" ;;
         libavr32:*) continue ;;
-        *:avr32-gnu-*) compiler=$file; url="$tools_url/$file" ;;
         *:avr32-headers-*) headers=$file; url="$tools_url/$file" ;;
+        editor:*) continue ;;
+        *:avr32-gnu-*) compiler=$file; url="$tools_url/$file" ;;
         *:cmake-*)
             cmake=$file
             version=${file#cmake-}
@@ -53,7 +54,7 @@ while read -r sum file; do
 done < "$manifest"
 
 case "$mode" in
-    libavr32|fetch) exit 0 ;;
+    libavr32|editor|fetch) exit 0 ;;
     native|install) prefix=${2:-"$PWD/.deps/tools"} ;;
 esac
 

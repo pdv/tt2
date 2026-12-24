@@ -1,4 +1,4 @@
-# make image stages the same Linux x86-64 tools used by native builds.
+# ./firmware.sh image stages the same Linux x86-64 tools used by native builds.
 FROM ubuntu:22.04
 WORKDIR /opt/tt2
 COPY deps.sh ./

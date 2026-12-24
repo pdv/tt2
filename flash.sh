@@ -12,7 +12,7 @@ HEX="${1:-build/tt2.hex}"
 PART=at32uc3b0512
 
 if [[ ! -f "$HEX" ]]; then
-    echo "error: $HEX not found — run 'make build' first" >&2
+    echo "error: $HEX not found — run './firmware.sh' first" >&2
     exit 1
 fi
 

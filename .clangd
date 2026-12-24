@@ -1,0 +1,7 @@
+CompileFlags:
+  CompilationDatabase: build/host
+---
+If:
+  PathMatch: module/(main\.c|keyboard\.c|conf_usb_host\.h)
+CompileFlags:
+  CompilationDatabase: build/host/board
