@@ -1,7 +1,7 @@
 // tt2 on monome Teletype (AT32UC3B0512). Only main owns the shared SPI bus.
 #include <string.h>
 
-// ASF (Atmel Software Framework, vendored in libavr32)
+// ASF (Atmel Software Framework, part of libavr32)
 #include "board.h"        // pulls in conf_board.h (pin + peripheral defines)
 #include "delay.h"
 #include "gpio.h"

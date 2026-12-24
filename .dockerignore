@@ -1,0 +1,8 @@
+*
+!cmake/
+cmake/*
+!cmake/avr32.sha256
+!.deps/
+.deps/*
+!.deps/*.tar.gz
+!.deps/*.zip

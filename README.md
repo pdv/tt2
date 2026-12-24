@@ -71,18 +71,42 @@ rhythm on gate 2 with `(lane 2 param)` for stepped manual modulation.
 
 ## Build and test
 
-The Makefile defaults to Apple's `container` CLI and the local `monome-build`
-image. The Dockerfile installs monome's archived Linux amd64 AVR32 GCC 4.4.7
-toolchain and device headers. The repo is mounted at `/target`.
+The host tests and simulator need no AVR32 dependencies. Firmware builds use
+Apple's `container` by default. For Docker with BuildKit, pass `CONTAINER=docker`
+to make. The builder runs Linux amd64 and mounts this checkout at `/target`.
 
 ```sh
 make test    # host C compiler only
 make sim     # interactive native Rust shell, no Cargo dependencies
-make image   # once if the image is missing
+make image   # once if the image is missing, includes make deps
 make build   # CMake + Ninja in container, produces build/tt2.hex
 make shell   # interactive build container
 make clean   # remove build/ including native binaries
 ```
+
+### Dependencies and offline builds
+
+`make deps` downloads the exact libavr32 source, Atmel GCC 4.4.7 toolchain,
+device headers, CMake and Ninja into the ignored `.deps/` directory. It checks
+[SHA-256 hashes](cmake/avr32.sha256) on the host. With a builder already
+installed, `make build` only needs the libavr32 archive. CMake verifies it and
+extracts it under `build/_deps/`. `make clean` preserves the downloads.
+
+For a private backup, keep the source revision, `.deps/` and a copy of the
+builder together. With Apple container, save the image with
+`container image save --platform linux/amd64 -o monome-build.oci.tar monome-build`.
+To recover, put `.deps/` back in the checkout, run
+`container image load -i monome-build.oci.tar`, then `make build`.
+Rebuilding the image from the cache also needs the Ubuntu 22.04 amd64 base.
+If a download fails verification, restore that archive from a known-good backup.
+
+On x86-64 Linux with CMake and Ninja installed, run `make deps`, then
+unpack the toolchain and device headers as described in
+[monome's Linux instructions](https://github.com/monome/libavr32/tree/b37dc3f6c67a796072ae9196551938c9d2863875#linux).
+With `avr32-gcc` on PATH, run `cmake -S . -B build-linux -G Ninja` and
+`cmake --build build-linux`. Use `./flash.sh build-linux/tt2.hex` for that
+output. For local library development, CMake also accepts
+`-DFETCHCONTENT_SOURCE_DIR_LIBAVR32=/absolute/path/to/libavr32`.
 
 ## Flash and first hardware checks
 
@@ -125,7 +149,7 @@ the simulator to avoid a flash for each change.
   The PA00–07 interrupt latches edges while foreground code services the bus.
   Board mapping follows [monome's initialization](https://github.com/monome/libavr32/blob/b37dc3f6c67a796072ae9196551938c9d2863875/src/init_teletype.c)
   and [Teletype's DAC order](https://github.com/monome/teletype/blob/e390bacdf024f2234e2ade6a4821773b9a80a322/module/main.c#L231-L262).
-- [module/keyboard.c](module/keyboard.c) uses the vendored ASF USB host
+- [module/keyboard.c](module/keyboard.c) uses the ASF USB host
   stack and selects HID boot protocol. Hubs and report-only keyboards are unsupported.
 - [module/engine.c](module/engine.c) contains the allocation-free sequencer,
   keyboard decoding, editor and OLED text. [tests/engine.c](tests/engine.c)
@@ -135,7 +159,7 @@ the simulator to avoid a flash for each change.
   needs AVR32 code generation even for a static library with a C ABI. Keep
   native Rust on the host. A next step could be a Rust compiler for a larger
   S-expression language emitting compact instructions for a bounded C evaluator.
-- The [linker script](libavr32/src/link_uc3b0512.lds) maps 96 KiB RAM and
+- The [linker script](https://github.com/monome/libavr32/blob/b37dc3f6c67a796072ae9196551938c9d2863875/src/link_uc3b0512.lds) maps 96 KiB RAM and
   512 KiB flash. The build reserves 8 KiB for the stack and 200 KiB of flash
   for NVRAM. The first 8 KiB of the binary cover the bootloader area, skipped
   by the flash script. Check `avr32-size -A build/tt2.elf` in `make shell`.
@@ -143,13 +167,18 @@ the simulator to avoid a flash for each change.
   uses about 7.25 KiB of static RAM and 21 KiB of application flash. USB also
   allocates memory at runtime.
 
-## Develop in CLion
+## Third-party code
 
-Open the project in the dev container ([`.devcontainer/`](.devcontainer/)):
-**Remote Development → Dev Containers → New Dev Container → From Local Project**,
-select `.devcontainer/devcontainer.json`.
+The firmware uses [monome/libavr32](https://github.com/monome/libavr32/tree/b37dc3f6c67a796072ae9196551938c9d2863875)
+for board support, the display and the Atmel Software Framework (ASF).
+The [upstream GPLv2 license](LICENSES/libavr32-GPL-2.0.txt) is reproduced here.
+The source archive retains the original file notices, including those for
+ASF and libfixmath. Henrik Theiling designed the bitmap font for Liquid
+Rendering in 2009. Monome adapted it for Aleph in 2012.
 
-CLion runs inside the container, detects `CMakeLists.txt`, and gets a full,
-native code model directly from CMake (`compile_commands.json` is exported
-automatically) — go-to-definition and error-checking across the whole ASF tree,
-no extra setup.
+Before distributing firmware, review the combined terms, including the
+[ASF conditions](https://github.com/monome/libavr32/blob/b37dc3f6c67a796072ae9196551938c9d2863875/asf/avr32/drivers/usbb/usbb_host.c#L1-L43)
+limiting use and redistribution to Atmel microcontroller products. Keep the
+applicable notices and license texts with releases and provide the matching
+application and library sources and build scripts. The builder and its
+toolchain have separate redistribution terms.

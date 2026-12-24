@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16...3.24)
 
 # Use the AVR32 cross-toolchain (also settable via -DCMAKE_TOOLCHAIN_FILE=...).
 if(NOT CMAKE_TOOLCHAIN_FILE)
@@ -7,6 +7,19 @@ endif()
 
 project(tt2 C ASM)
 
+# Keep downloads outside build/ so clean builds work offline.
+include(FetchContent)
+file(STRINGS "${CMAKE_SOURCE_DIR}/cmake/avr32.sha256" LIB_ENTRY REGEX "  libavr32-")
+separate_arguments(LIB_ENTRY UNIX_COMMAND "${LIB_ENTRY}")
+list(GET LIB_ENTRY 0 LIB_SHA256)
+list(GET LIB_ENTRY 1 LIB_ARCHIVE)
+set(LIB_PATH "${CMAKE_SOURCE_DIR}/.deps/${LIB_ARCHIVE}")
+if(NOT EXISTS "${LIB_PATH}" AND NOT FETCHCONTENT_SOURCE_DIR_LIBAVR32)
+    message(FATAL_ERROR "Missing ${LIB_ARCHIVE}. Run make deps or restore .deps/ from backup.")
+endif()
+FetchContent_Declare(libavr32 URL "${LIB_PATH}" URL_HASH SHA256=${LIB_SHA256})
+FetchContent_MakeAvailable(libavr32)
+
 # Emit compile_commands.json so CLion (and clangd) get a full, always-in-sync
 # code model with zero manual steps.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -14,7 +27,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # --- Target part ------------------------------------------------------------
 set(PART uc3b0512)
 set(ARCH ucr2)
-set(ASF  ${CMAKE_SOURCE_DIR}/libavr32/asf)
+set(ASF  ${libavr32_SOURCE_DIR}/asf)
 set(CPU_FLAGS -march=${ARCH} -mpart=${PART})
 
 # --- Include paths (config.mk INC_PATH, resolved against the ASF root) -------
@@ -24,10 +37,9 @@ set(INCLUDE_DIRS
     ${ASF}/common/services/usb
     ${ASF}/common/services/usb/uhc
     ${ASF}/common/services/usb/class/hid
-    ${ASF}/../src
-    ${ASF}/../conf
-    ${ASF}/../conf/teletype
-    ${ASF}/avr32/boards
+    ${libavr32_SOURCE_DIR}/src
+    ${libavr32_SOURCE_DIR}/conf
+    ${libavr32_SOURCE_DIR}/conf/teletype
     ${ASF}/avr32/drivers/cpu/cycle_counter
     ${ASF}/avr32/drivers/flashc
     ${ASF}/avr32/drivers/gpio
@@ -50,16 +62,13 @@ set(SOURCES
     module/keyboard.c
     ${ASF}/avr32/drivers/usbb/usbb_host.c
     ${ASF}/common/services/usb/uhc/uhc.c
-    libavr32/src/screen.c
-    libavr32/src/region.c
-    libavr32/src/font.c
-    libavr32/src/interrupts.c
+    ${libavr32_SOURCE_DIR}/src/screen.c
+    ${libavr32_SOURCE_DIR}/src/region.c
+    ${libavr32_SOURCE_DIR}/src/font.c
+    ${libavr32_SOURCE_DIR}/src/interrupts.c
     ${ASF}/avr32/drivers/flashc/flashc.c
     ${ASF}/avr32/drivers/gpio/gpio.c
     ${ASF}/avr32/drivers/intc/intc.c
-    ${ASF}/avr32/drivers/pm/pm.c
-    ${ASF}/avr32/drivers/pm/pm_conf_clocks.c
-    ${ASF}/avr32/drivers/pm/power_clocks_lib.c
     ${ASF}/avr32/drivers/spi/spi.c
     ${ASF}/avr32/drivers/usart/usart.c
     ${ASF}/avr32/utils/debug/print_funcs.c
@@ -67,7 +76,7 @@ set(SOURCES
     ${ASF}/avr32/utils/startup/trampoline_uc3.S
     ${ASF}/avr32/drivers/intc/exception.S)
 
-set(LINKER_SCRIPT ${ASF}/../src/link_uc3b0512.lds)
+set(LINKER_SCRIPT ${libavr32_SOURCE_DIR}/src/link_uc3b0512.lds)
 
 add_executable(tt2.elf ${SOURCES})
 target_include_directories(tt2.elf PRIVATE ${INCLUDE_DIRS})

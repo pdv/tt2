@@ -58,5 +58,6 @@ __pycache__/
 /docs/testServe/
 
 # CMake build dirs
+/.deps/
 /build/
 /build-*/
