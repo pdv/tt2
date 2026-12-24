@@ -26,13 +26,12 @@ target_compile_options(test-engine PRIVATE -UNDEBUG)
 target_link_libraries(test-engine PRIVATE engine)
 add_test(NAME engine COMMAND test-engine)
 
-# The Rust terminal is optional. Only the sim target invokes rustc.
+add_executable(tt2-sim simulator/main.c)
+target_link_libraries(tt2-sim PRIVATE engine)
+add_custom_target(sim COMMAND tt2-sim USES_TERMINAL)
+add_test(NAME simulator COMMAND ${CMAKE_COMMAND}
+    "-DSIM=$<TARGET_FILE:tt2-sim>" -P "${PROJECT_SOURCE_DIR}/tests/simulator.cmake")
+
 if(NOT TT2_SANITIZE)
-    add_custom_command(OUTPUT tt2-sim
-        COMMAND rustc --edition=2021 "${PROJECT_SOURCE_DIR}/simulator/main.rs"
-                -C "link-arg=$<TARGET_FILE:engine>" -o tt2-sim
-        DEPENDS engine simulator/main.rs
-        VERBATIM)
-    add_custom_target(sim COMMAND ./tt2-sim DEPENDS tt2-sim USES_TERMINAL)
     include(cmake/board.cmake)
 endif()

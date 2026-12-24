@@ -7,8 +7,8 @@ scene storage, calibration loading, i2c, MIDI or grid support.
 
 ## Try it without hardware
 
-Use a native C compiler, CMake 3.21+, Ninja and recent Rust. The simulator
-runs the firmware's C engine with a Rust terminal on your computer.
+Use a native C compiler, CMake 3.21+ and Ninja. The terminal simulator
+runs the same C engine as the firmware.
 
 ```sh
 cmake --preset host
@@ -77,10 +77,10 @@ rhythm on gate 2 with `(lane 2 param)` for stepped manual modulation.
 
 ## Native C development
 
-Use the **host** preset in your editor or terminal. It builds a debug version
-of the engine and tests with the local C compiler. You can run the tests
-offline with just CMake 3.21+, Ninja and a C compiler. Only the simulator
-needs Rust. On macOS with Apple's command line tools, Homebrew users can
+Use the **host** preset in your editor or terminal. It builds the engine,
+simulator and tests with debug symbols. You can run the tests
+offline with just CMake 3.21+, Ninja and a C compiler.
+On macOS with Apple's command line tools, Homebrew users can
 install the build tools with `brew install cmake ninja`.
 
 ```sh
@@ -89,8 +89,8 @@ cmake --build --preset host
 ctest --preset host
 ```
 
-Debug `build/host/test-engine` directly, or run the same tests under
-AddressSanitizer and UndefinedBehaviorSanitizer with Clang or GCC.
+Debug `build/host/tt2-sim` or `build/host/test-engine` directly, or run the
+tests under AddressSanitizer and UndefinedBehaviorSanitizer with Clang or GCC.
 
 ```sh
 cmake --preset sanitize
@@ -208,12 +208,7 @@ the simulator to avoid a flash for each change.
   stack and selects HID boot protocol. Hubs and report-only keyboards are unsupported.
 - [module/engine.c](module/engine.c) contains the allocation-free sequencer,
   keyboard decoding, editor and OLED text. [tests/engine.c](tests/engine.c)
-  runs against the same source as [simulator/main.rs](simulator/main.rs).
-- [Rust's avr-none](https://doc.rust-lang.org/rustc/platform-support/avr-none.html)
-  targets 8-bit AVR. The [AT32UC3B0512](https://www.microchip.com/en-us/product/at32uc3b0512)
-  needs AVR32 code generation even for a static library with a C ABI. Keep
-  native Rust on the host. A next step could be a Rust compiler for a larger
-  S-expression language emitting compact instructions for a bounded C evaluator.
+  runs against the same source as [simulator/main.c](simulator/main.c).
 - The [linker script](https://github.com/monome/libavr32/blob/b37dc3f6c67a796072ae9196551938c9d2863875/src/link_uc3b0512.lds) maps 96 KiB RAM and
   512 KiB flash. The build reserves 8 KiB for the stack and 200 KiB of flash
   for NVRAM. The first 8 KiB of the binary cover the bootloader area, skipped
